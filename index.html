@@ -955,7 +955,7 @@ details summary{font:500 10.5px var(--f-mono);letter-spacing:.12em;text-transfor
     <a href="#apresentacao" data-tab="apresentacao"><b>01</b>Apresentação</a>
     <a href="#sig" data-tab="sig"><b>02</b>SIG</a>
   </nav>
-  <button class="cta" id="btnExport" type="button">Baixar GeoJSON</button>
+  <button class="cta" id="btnExport" type="button">Baixar KML</button>
 </header>
 
 <!-- ============ PÁGINA 1 · APRESENTAÇÃO ============ -->
@@ -967,7 +967,7 @@ details summary{font:500 10.5px var(--f-mono);letter-spacing:.12em;text-transfor
     <h1>Novas unidades <em>educacionais</em> 2027</h1>
     <p>Localização, dados cadastrais e acesso às escolas, creches e CMEIs previstos para entrega em 2027 na rede municipal de Manaus.</p>
     <div class="stats" id="heroStats"></div>
-    <div class="hero-actions"><a class="cta" href="#sig">Abrir o SIG →</a><button class="ghost" type="button" id="btnExport2">Baixar dados em GeoJSON</button></div>
+    <div class="hero-actions"><a class="cta" href="#sig">Abrir o SIG →</a><button class="ghost" type="button" id="btnExport2">Baixar dados em KML</button></div>
   </div></div></div>
 </section>
 
@@ -1568,13 +1568,35 @@ async function routeTo(u){
 
 /* ===================== EXPORTAÇÃO ===================== */
 document.getElementById("btnExport2").onclick = () => document.getElementById("btnExport").click();
+/* KML 2.2 (OGC): coordenadas lon,lat. SIRGAS 2000 (EPSG:4674) é compatível com o WGS 84 do KML
+   na escala deste levantamento. Unidades sem coordenada entram em pasta própria, sem geometria. */
+const xml = v => String(v ?? "").replace(/[<>&'"]/g, c => ({"<":"&lt;",">":"&gt;","&":"&amp;","'":"&apos;",'"':"&quot;"}[c]));
+function kmlColor(hex){ const h = (hex||"#8de0be").replace("#",""); const f = h.length===3 ? h.split("").map(c=>c+c).join("") : h.slice(0,6);
+  return "ff" + f.slice(4,6) + f.slice(2,4) + f.slice(0,2); } // KML usa aabbggrr
 document.getElementById("btnExport").onclick = () => {
-  const fc = {type:"FeatureCollection", name:"UNID_EDUC_2027",
-    crs:{type:"name",properties:{name:"urn:ogc:def:crs:EPSG::4674"}},
-    features: UNIDADES.map(u => ({type:"Feature", properties:{...u}, geometry: hasXY(u) ? {type:"Point",coordinates:ll(u)} : null}))};
+  const tipos = [...new Set(UNIDADES.map(u=>u.TIPO_UNID))];
+  const sid = t => "tipo_" + norm(t).replace(/[^a-z0-9]+/g,"_");
+  const styles = tipos.map(t => `<Style id="${sid(t)}"><IconStyle><color>${kmlColor(colorOf(t))}</color><scale>1.2</scale>
+    <Icon><href>https://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle>
+    <LabelStyle><scale>0.9</scale></LabelStyle></Style>`).join("\n");
+  const pm = u => {
+    const ext = Object.entries(u).map(([k,v]) => `<Data name="${xml(k)}"><value>${xml(v)}</value></Data>`).join("");
+    const desc = `${u.TIPO_UNID} · ${u.STATUS}<br>${address(u)}${u.N_SALAS?`<br>${u.N_SALAS} salas · ${u.N_TURMAS||"?"} turmas`:""}${u.PRAZO_ENT?`<br>Entrega: ${u.PRAZO_ENT}/${u.ANO_ENT}`:""}`;
+    return `<Placemark><name>${xml(u.ID+" · "+u.NOME_UNID)}</name><description><![CDATA[${desc}]]></description>
+  <styleUrl>#${sid(u.TIPO_UNID)}</styleUrl><ExtendedData>${ext}</ExtendedData>${hasXY(u) ? `
+  <Point><coordinates>${(+u.LONGITUDE).toFixed(7)},${(+u.LATITUDE).toFixed(7)},0</coordinates></Point>` : ""}</Placemark>`; };
+  const comXY = UNIDADES.filter(hasXY), semXY = UNIDADES.filter(u=>!hasXY(u));
+  const kml = `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+<Document><name>Novas Unidades Educacionais 2027 · SEMED Manaus</name>
+<description>Base preliminar. Coordenadas de origem em SIRGAS 2000 (EPSG:4674), gravadas como lon,lat (compatível com WGS 84).</description>
+${styles}
+${tipos.map(t => `<Folder><name>${xml(t)}</name>\n${comXY.filter(u=>u.TIPO_UNID===t).map(pm).join("\n")}\n</Folder>`).join("\n")}
+${semXY.length ? `<Folder><name>Localização a definir</name><visibility>0</visibility>\n${semXY.map(pm).join("\n")}\n</Folder>` : ""}
+</Document></kml>`;
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(fc,null,1)],{type:"application/geo+json"}));
-  a.download = "unidades_educacionais_2027.geojson"; a.click();
+  a.href = URL.createObjectURL(new Blob([kml],{type:"application/vnd.google-earth.kml+xml"}));
+  a.download = "unidades_educacionais_2027.kml"; a.click();
 };
 
 /* ===================== INICIALIZAÇÃO ===================== */
