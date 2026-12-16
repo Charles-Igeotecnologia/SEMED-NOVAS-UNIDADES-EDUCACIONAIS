@@ -1352,6 +1352,12 @@ function openUnitPopup(u){
   if(!map || !hasXY(u)) return;
   unitPopup = L.popup({offset:[0,-16], maxWidth:300, autoPanPaddingTopLeft:[60,20], autoPanPaddingBottomRight:[420,40]})
     .setLatLng(toLL(ll(u))).setContent(popupHtml(u)).openOn(map);
+  /* afasta o pop-up da ficha lateral para os dois ficarem visíveis */
+  setTimeout(() => { const F = document.getElementById("ficha"), pe = unitPopup && unitPopup.getElement();
+    if(!pe || !F.classList.contains("on")) return;
+    const a = pe.getBoundingClientRect(), f = F.getBoundingClientRect(), m = document.getElementById("map").getBoundingClientRect();
+    const over = a.right - f.left + 24;
+    if(over > 0 && a.top < f.bottom && a.bottom > f.top) map.panBy([Math.min(over, a.left - m.left - 70), 0], {animate:true}); }, 320);
 }
 
 /* Marcadores HTML — agrupam unidades no mesmo ponto (ex.: 05, 06 e 07) */
