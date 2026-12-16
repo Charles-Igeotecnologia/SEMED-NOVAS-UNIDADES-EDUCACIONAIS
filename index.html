@@ -758,6 +758,8 @@ h1 em,h2 em{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-w
 .stats span{font:500 10.5px/1.4 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .hero-actions{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
 .hero .leaflet-control-attribution{position:relative;z-index:600}
+/* panes do mapa da capa no mesmo contexto da capa: pop-ups (700) e pontos (600) ficam acima do degradê (400) e do texto (500) */
+.hero .leaflet-map-pane{z-index:auto}
 @media(max-width:760px){.hero{height:auto;min-height:0}#mapHero{position:relative;height:300px}.hero::after{display:none}.hero-copy{position:relative}.hero-copy .wrap{padding-top:28px;padding-bottom:40px}}
 .sec{padding:clamp(56px,8vw,96px) 0;border-bottom:1px solid var(--line)}
 .sec-head{display:grid;grid-template-columns:1.25fr 1fr;gap:32px;align-items:end;margin-bottom:40px}
@@ -851,7 +853,7 @@ h1 em,h2 em{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-w
 
 /* mapa */
 .mapbox{position:relative;min-height:0}
-#map{position:absolute;inset:0;background:#0b1a1d}
+#map{position:absolute;inset:0;z-index:0;background:#0b1a1d} /* contexto próprio: tiles do Leaflet ficam abaixo da ficha, legenda e coordenadas */
 .coord{position:absolute;z-index:5;left:16px;bottom:16px;display:flex;gap:14px;flex-wrap:wrap;font:500 11.5px var(--f-mono);color:var(--text-2);background:rgba(7,20,23,.86);border:1px solid var(--line-2);border-radius:8px;padding:7px 11px;pointer-events:none}
 .coord i{font-style:normal;color:var(--muted)}
 .legend{position:absolute;z-index:5;left:16px;bottom:62px;background:rgba(10,28,32,.92);border:1px solid var(--line-2);border-radius:var(--r-md);padding:12px 14px;font-size:12.5px;color:var(--text-2)}
@@ -1632,7 +1634,7 @@ function buildPresentation(){
       const m = L.circleMarker(toLL(ll(us[0])), {radius:us.length>1?11:9, color:"#071417", weight:2, fillColor:colorOf(us[0].TIPO_UNID), fillOpacity:1}).addTo(heroMap);
       m.bindPopup(us.map(u=>popupHtml(u,{sig:false})).join(""), {maxWidth:300, offset:[0,-6]});
       m.bindTooltip(us.map(u=>`${u.ID} · ${esc(u.NOME_UNID)}`).join("<br>"), {direction:"top", offset:[0,-10]});
-      m.on("mouseover", () => m.setStyle({weight:4})); m.on("mouseout", () => m.setStyle({weight:2}));
+      m.on("popupopen", () => m.closeTooltip()); m.on("mouseover", () => m.setStyle({weight:4})); m.on("mouseout", () => m.setStyle({weight:2}));
     }
     heroMap.setView(toLL(CONFIG.center), 13);
   } catch(err){ console.error("Mapa do hero:", err); }
